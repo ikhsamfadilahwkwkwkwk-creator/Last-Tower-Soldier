@@ -1,0 +1,72 @@
+name: Unzip Uploaded Archive
+
+on:
+  workflow_dispatch:
+    inputs:
+      zip_file:
+        description: "Nama file ZIP yang sudah diupload di repo"
+        required: false
+        default: "last-tower-soldier-repo.zip"
+  push:
+    branches:
+      - main
+    paths:
+      - "last-tower-soldier-repo.zip"
+      - "**.zip"
+
+permissions:
+  contents: write
+
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Extract uploaded ZIP archive
+        run: |
+          TARGET_ZIP="${{ inputs.zip_file }}"
+
+          if [ -z "$TARGET_ZIP" ]; then
+            if [ -f "last-tower-soldier-repo.zip" ]; then
+              TARGET_ZIP="last-tower-soldier-repo.zip"
+            else
+              TARGET_ZIP=$(find . -maxdepth 3 -name "*.zip" ! -name "pack.zip" | head -n 1 | sed 's|^\./||' || true)
+            fi
+          fi
+
+          if [ -z "$TARGET_ZIP" ] || [ ! -f "$TARGET_ZIP" ]; then
+            echo "Error: File ZIP '$TARGET_ZIP' tidak ditemukan di dalam repository."
+            ls -la
+            exit 1
+          fi
+
+          echo "Mengekstrak arsip: $TARGET_ZIP"
+          unzip -o "$TARGET_ZIP" -d . -x ".github/workflows/*"
+          rm -f "$TARGET_ZIP"
+
+          WRAPPER_DIR="${TARGET_ZIP%.zip}"
+          CLEAN_WRAPPER=$(echo "$WRAPPER_DIR" | sed 's/ ([0-9]*)$//')
+
+          for candidate in "$WRAPPER_DIR" "$CLEAN_WRAPPER" "last-tower-soldier-repo" "obsidian-tower-repo" "obsidian.tower.repo"; do
+            if [ -n "$candidate" ] && [ -d "$candidate" ] && [ ! -f "index.html" ] && [ ! -f "package.json" ] && [ ! -f "gradlew" ]; then
+              shopt -s dotglob
+              mv "$candidate"/* .
+              rmdir "$candidate" 2>/dev/null || true
+            fi
+          done
+
+      - name: Commit and push extracted files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --staged --quiet; then
+            echo "Tidak ada perubahan file untuk di-commit."
+          else
+            git commit -m "Extract $TARGET_ZIP via GitHub Actions"
+            git push
+          fi
+          
