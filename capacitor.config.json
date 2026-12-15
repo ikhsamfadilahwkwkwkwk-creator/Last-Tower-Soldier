@@ -1,0 +1,8 @@
+{
+  "appId": "com.lasttowersoldier.game",
+  "appName": "Last Tower Soldier",
+  "webDir": "www",
+  "backgroundColor": "#090608",
+  "android": { "allowMixedContent": false },
+  "server": { "androidScheme": "https" }
+}
